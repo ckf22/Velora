@@ -12,18 +12,12 @@
 
 namespace ecs{
 
-template<Component _MAX_COMPONENTS = 32, bool _ESCEPTIONS = false>
+template<Component _MAX_COMPONENTS = 32, bool _EXCEPTIONS = false>
 class EntityManager{
     using Signature = std::bitset<_MAX_COMPONENTS>;
   public:
     EntityManager(u_int32_t expected_entity_count){
-
         this->signatures.resize(expected_entity_count);
-
-        for(u_int32_t i = 0; i < expected_entity_count; ++i){
-            this->avalible_ids.push(Entity{i});
-        }
-
     }
 
     ~EntityManager(){}
@@ -32,7 +26,7 @@ class EntityManager{
     [[nodiscard]] Entity create_entity() noexcept {
         assert( this->living_entity_count+1 < this->signatures.size() );
 
-        auto id = this->generate_component_id();
+        auto id = this->ids.generate();
 
         this->entity_to_index.insert({id, this->living_entity_count});
         this->index_to_entity.insert({this->living_entity_count, id});
@@ -73,8 +67,7 @@ class EntityManager{
 
         this->living_entity_count--;
 
-        // temp
-        this->avalible_ids.push(entity);
+        this->ids.free(entity);
     }
 
     [[nodiscard]] Signature& get_signature(Entity entity) const noexcept {
@@ -109,18 +102,7 @@ class EntityManager{
         std::cout << std::endl;
     }
   private:
-
-    [[nodiscard]] Entity generate_component_id() noexcept {
-        assert( this->avalible_ids.size() > 0 && "out of component ids" );
-
-        Entity ret = this->avalible_ids.front();
-
-        this->avalible_ids.pop();
-
-        return ret;
-    }
-
-    std::queue<Entity> avalible_ids{};
+    BaseIDGen<Entity> ids;
 
     // Also used to indicate next vector writing index
     uint32_t living_entity_count = 0;

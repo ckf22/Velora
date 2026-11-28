@@ -18,9 +18,10 @@ class IComponentArray{
     virtual void print() = 0;
     // To be called when Entity is destroyed
     virtual void entity_destroyed(Entity entity) = 0;
+    [[nodiscard]] virtual inline bool entity_registered(Entity entity) const noexcept = 0;
 };
 
-template<typename T, std::size_t block_size = 16384, bool _EXCEPTIONS = false>
+template<typename T>
 class ComponentArray : public IComponentArray{
   public:
     ComponentArray(){
@@ -38,11 +39,7 @@ class ComponentArray : public IComponentArray{
     void remove_data(Entity entity){
         auto it = this->entity_to_index.find(entity);
 
-        if constexpr (_EXCEPTIONS)
-            if(it == this->entity_to_index.end())
-                throw std::logic_error("Entity does not exist");
-        if constexpr (!_EXCEPTIONS)
-            assert( it != this->entity_to_index.end() && "Entity does not exist" );
+        assert( it != this->entity_to_index.end() && "Entity does not exist" );
 
         std::size_t old_index = it->second;
 
@@ -81,6 +78,10 @@ class ComponentArray : public IComponentArray{
         assert( it != this->entity_to_index.end() && "Component for this Entity does not exist" );
 
         this->data[it->second] = value;
+    }
+
+    [[nodiscard]] inline bool entity_registered(Entity entity) const noexcept override {
+        return this->entity_to_index.find(entity) != this->entity_to_index.end();
     }
 
     [[nodiscard]] inline T& get_component(Entity entity){

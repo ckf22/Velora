@@ -7,11 +7,13 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <string>
-#include <limits>
+#include <bitset>
 
 namespace ecs{
 
+template<std::size_t MAX_COMPONENTS>
 class ComponentManager{
+    using Signature = std::bitset<MAX_COMPONENTS>;
     struct TypeData{
         std::string name;
         Component component_id{};
@@ -19,23 +21,23 @@ class ComponentManager{
         std::size_t byte_size;
         std::size_t index;
 
-        void print() const noexcept {
+        inline void print() const noexcept {
             std::cout << "{name:'" << this->name << "',component_id:" << this->component_id << ",size(bytes):" << this->byte_size << ",index:" << this->index << "}"; 
         }
     };
   public:
-    ComponentManager(const std::size_t max_components){
-        this->arrays.resize(max_components);
-    }
+    ComponentManager(){}
+
     ~ComponentManager(){}
 
     template<typename T>
     void register_component(){
         assert( this->name_map.find(typeid(T).name()) == this->name_map.end() && "Type must not be registered more than once" );
+        assert( this->array_count < MAX_COMPONENTS );
 
         TypeData info{
             .name = typeid(T).name(),
-            .component_id = this->generate_next_id(),
+            .component_id = this->id_gen.generate(),
             .byte_size = sizeof(T),
             .index = this->array_count
         };
@@ -76,6 +78,19 @@ class ComponentManager{
     }
 
     template<typename T>
+    [[nodiscard]] inline bool component_registered(Entity entity) const noexcept {
+        return this->get_component_array<T>()->entity_registered(entity);
+    }
+
+    [[nodiscard]] inline bool component_registered(Entity entity, std::string t) const noexcept {
+        auto it = this->name_map.find(t);
+
+        assert( it != this->name_map.end() && "Type must be registered" );
+
+        return bool{ it == this->name_map.end() } ? this->arrays[it->second.index]->entity_registered(entity) : false;
+    }
+
+    template<typename T>
     [[nodiscard]] inline std::shared_ptr<ComponentArray<T>> get_component_array() const noexcept {
         auto it = name_map.find(typeid(T).name());
 
@@ -93,25 +108,12 @@ class ComponentManager{
         }
     }
   private:
-    [[nodiscard]] Component generate_next_id() noexcept {
-        Component i = this->array_count;
-        for(; i < std::numeric_limits<Component>::max(); ++i){
-            if(this->used_ids.find(i) == this->used_ids.end()){
-                break;
-            }
-        }
-
-        this->used_ids.insert(i);
-
-        return i;
-    }
-
-    std::unordered_set<Component> used_ids;
+    BaseIDGen<Component> id_gen;
 
     std::unordered_map<Component, TypeData> component_id_map;
     std::unordered_map<std::string, TypeData> name_map;
 
-    std::vector<std::shared_ptr<IComponentArray>> arrays;
+    std::array<std::shared_ptr<IComponentArray>, MAX_COMPONENTS> arrays;
 
     std::size_t array_count = 0;
 };

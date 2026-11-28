@@ -28,10 +28,10 @@ namespace ecs{
 
         e3 = e.create_entity();
 
-        ComponentManager c{32};
+        ComponentManager<32> c;
 
         struct Position{
-            float x = 0, y = 0, z = 0;
+            double x = 0, y = 0, z = 0;
         };
 
         c.register_component<Position>();
@@ -44,11 +44,12 @@ namespace ecs{
         c.add_component_to_entity<float>(e3);
         c.add_component_to_entity<std::string>(e3);
 
-        c.set_component<Position>(e3, {10.f,10.f,10.f});
+        c.set_component<Position>(e3, {10.22f,10.f,10.f});
+
+        auto a = c.get_component<Position>(e3);
+        std::cout << a.x << ' ' << a.y << ' ' << a.z << std::endl;
 
         c.print();
 
-        BaseID<int, 0> t;
-        std::cout << t() << std::endl;
     }
 }
