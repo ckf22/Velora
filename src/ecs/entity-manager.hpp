@@ -12,11 +12,11 @@
 
 namespace ecs{
 
-template<Component _MAX_COMPONENTS = 32, bool _EXCEPTIONS = false>
+template<Component _MAX_COMPONENTS = 32>
 class EntityManager{
     using Signature = std::bitset<_MAX_COMPONENTS>;
   public:
-    EntityManager(u_int32_t expected_entity_count){
+    EntityManager(u_int32_t expected_entity_count = 100){
         this->signatures.resize(expected_entity_count);
     }
 
@@ -28,8 +28,8 @@ class EntityManager{
 
         auto id = this->ids.generate();
 
-        this->entity_to_index.insert({id, this->living_entity_count});
-        this->index_to_entity.insert({this->living_entity_count, id});
+        this->entity_to_index.insert({ id, this->living_entity_count });
+        this->index_to_entity.insert({ this->living_entity_count, id });
 
         this->living_entity_count++;
 
@@ -70,7 +70,7 @@ class EntityManager{
         this->ids.free(entity);
     }
 
-    [[nodiscard]] Signature& get_signature(Entity entity) const noexcept {
+    [[nodiscard]] Signature& get_signature(Entity entity) noexcept {
         auto it = this->entity_to_index.find(entity);
 
         assert( it != this->entity_to_index.end() && "Entity does not exist" );
@@ -93,7 +93,7 @@ class EntityManager{
     void print(){
         std::cout << "Entity | Index" << std::endl;
         for(auto& it : this->entity_to_index){
-            std::cout << it.first << ':' << it.second << "    " << this->signatures[it.first] << std::endl;
+            std::cout << it.first << ':' << it.second << "    Signature: " << this->signatures[it.second] << std::endl;
         }
         std::cout << "Index | Entity" << std::endl;
         for(auto& it : this->index_to_entity){

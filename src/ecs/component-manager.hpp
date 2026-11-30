@@ -42,18 +42,35 @@ class ComponentManager{
             .index = this->array_count
         };
 
-        this->name_map.insert({info.name, info});
-        this->component_id_map.insert({info.component_id, info});
+        this->name_map.insert({ info.name, info });
+        this->component_id_map.insert({ info.component_id, info });
 
         this->arrays[info.index] = std::make_shared<ComponentArray<T>>();
 
         this->array_count++;
     }
 
+    template<typename T>
+    [[nodiscard]] inline std::size_t get_type_index(){
+        auto it = this->name_map.find(typeid(T).name());
+
+        assert( it != this->name_map.end() && "Component must be registered" );
+
+        return it->second.index;
+    }
+
+    [[nodiscard]] inline std::size_t get_component_count() const noexcept {
+        return this->array_count;
+    }
+
 
     template<typename T>
     inline void remove_component(Entity entity){
-        this->get_component_array<T>()->entity_destroyed();
+        this->get_component_array<T>()->entity_destroyed(entity);
+    }
+
+    inline void remove_component(Entity entity, std::size_t component_index){
+        this->arrays[component_index]->entity_destroyed(entity);
     }
 
     template<typename T>
@@ -62,7 +79,7 @@ class ComponentManager{
     }
 
     template<typename T>
-    inline void set_component(Entity entity, T component){
+    inline void set_component(Entity entity, const T& component){
         this->get_component_array<T>()->insert_data(entity, component);
     }
 
@@ -71,9 +88,13 @@ class ComponentManager{
         this->get_component_array<T>()->add_entity(entity);
     }
 
+    inline void add_component_to_entity(Entity entity, std::size_t component_index){
+        this->arrays[component_index]->add_entity(entity);
+    }
+
     void destroy_entity(Entity entity){
-        for(auto& array : this->arrays){
-            array->entity_destroyed(entity);
+        for(int i = 0; i < this->array_count; ++i){
+            this->arrays[i]->entity_destroyed(entity);
         }
     }
 

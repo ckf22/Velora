@@ -2,54 +2,56 @@
 
 namespace ecs{
     void test(){
-        EntityManager<> e{100};
-
-        auto e1 = e.create_entity();
-
-        auto e2 = e.create_entity();
-
-        auto e3 = e.create_entity();
-
-        auto e4 = e.create_entity();
-
-        //e.print();
-
-        e.destroy_entity(e4);
-
-        e.set_signature(e3, 0xa9bfffff);
-
-        //e.print();
-
-        e4 = e.create_entity();
-        
-        //e.print();
-
-        e.destroy_entity(e3);
-
-        e3 = e.create_entity();
-
-        ComponentManager<32> c;
 
         struct Position{
             double x = 0, y = 0, z = 0;
         };
 
-        c.register_component<Position>();
-        c.register_component<float>();
-        c.register_component<std::string>();
 
-        c.add_component_to_entity<Position>(e3);
-        c.add_component_to_entity<Position>(e2);
-        c.add_component_to_entity<float>(e2);
-        c.add_component_to_entity<float>(e3);
-        c.add_component_to_entity<std::string>(e3);
+        ECS<32> ecs;
 
-        c.set_component<Position>(e3, {10.22f,10.f,10.f});
+        ecs.register_component<Position>();
+        ecs.register_component<std::string>();
+        ecs.register_component<float>();
+        ecs.register_component<long>();        
+        auto e1 = ecs.create_entity();
 
-        auto a = c.get_component<Position>(e3);
-        std::cout << a.x << ' ' << a.y << ' ' << a.z << std::endl;
+        std::bitset<32> s;
+        s[0] = true;
+        s[3] = true;
+        ecs.update_components(e1, s);
 
-        c.print();
+        ecs.add_component_to_entity<float>(e1);
 
+        Position p{-45738.43, .1234567, 456407};
+        ecs.set_component<Position>(e1, p);
+
+
+        auto e2 = ecs.create_entity();
+
+        ecs.add_component_to_entity<std::string>(e2);
+        ecs.add_component_to_entity<long>(e2);
+        
+
+        auto e3 = ecs.create_entity();
+
+        ecs.add_component_to_entity<Position>(e3);
+
+        ecs.remove_component_from_entity<long>(e1);
+
+        auto e4 = ecs.create_entity();
+
+        ecs.add_component_to_entity<long>(e4);
+
+
+
+        auto& ref = ecs.get_component<Position>(e1);
+
+        std::cout << ref.x << '/' << ref.y << '/' << ref.z << std::endl;
+
+
+        ecs.destroy_entity(e1);
+
+        ecs.print();
     }
 }

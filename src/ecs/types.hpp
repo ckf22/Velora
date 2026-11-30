@@ -67,9 +67,7 @@ namespace ecs{
         }
 
         // returns index copied to removed element, if the last element was destroyed {0,0} will be returned
-        index_t remove_and_copy(index_t index){
-
-        }
+        //index_t remove_and_copy(index_t index){}
 
         [[nodiscard]] inline T& operator[](const index_t i){
             return (*this->data[i.x])[i.y];

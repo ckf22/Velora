@@ -18,6 +18,9 @@ class IComponentArray{
     virtual void print() = 0;
     // To be called when Entity is destroyed
     virtual void entity_destroyed(Entity entity) = 0;
+
+    virtual void add_entity(const Entity entity) = 0;
+
     [[nodiscard]] virtual inline bool entity_registered(Entity entity) const noexcept = 0;
 };
 
@@ -48,7 +51,7 @@ class ComponentArray : public IComponentArray{
 
             auto it2 = this->index_to_entity.find(this->element_count-1);
 
-            this->index_to_entity[old_index] = it->second;
+            this->index_to_entity[old_index] = it2->second;
 
             this->entity_to_index[it2->second] = old_index;
             
@@ -63,20 +66,21 @@ class ComponentArray : public IComponentArray{
         this->element_count--;
     }
 
-    inline void add_entity(Entity entity){
+    inline void add_entity(const Entity entity) override {
         assert( this->entity_to_index.find(entity) == this->entity_to_index.end() && "Entity is already registered " );
 
-        this->entity_to_index.insert({entity, this->element_count});
-        this->index_to_entity.insert({this->element_count, entity});
+        this->entity_to_index.insert({ entity, this->element_count});
+        this->index_to_entity.insert({ this->element_count, entity});
 
         this->element_count++;
     }
 
-    inline void insert_data(Entity entity, T value) noexcept {
+    inline void insert_data(Entity entity, const T& value) noexcept {
         auto it = this->entity_to_index.find(entity);
 
         assert( it != this->entity_to_index.end() && "Component for this Entity does not exist" );
 
+        std::cout << it->second << std::endl;
         this->data[it->second] = value;
     }
 
@@ -108,7 +112,7 @@ class ComponentArray : public IComponentArray{
 
     std::vector<T> data;
 
-    std::size_t element_count;
+    std::size_t element_count = 0;
 };
 
 }
