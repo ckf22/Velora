@@ -42,15 +42,17 @@ class ComponentManager{
             .index = this->array_count
         };
 
+        std::cout << "Component Type registered: " << info.name << std::endl;
+
         this->name_map.insert({ info.name, info });
         this->component_id_map.insert({ info.component_id, info });
 
-        this->arrays[info.index] = std::make_shared<ComponentArray<T>>();
+        this->arrays[info.index] = std::move( std::make_shared<ComponentArray<T>>() );
 
         this->array_count++;
     }
 
-    template<typename T>
+    template<mytype T>
     [[nodiscard]] inline std::size_t get_type_index(){
         auto it = this->name_map.find(typeid(T).name());
 
@@ -64,32 +66,32 @@ class ComponentManager{
     }
 
 
-    template<typename T>
-    inline void remove_component(Entity entity){
+    template<mytype T>
+    inline void remove_component(const Entity entity){
         this->get_component_array<T>()->entity_destroyed(entity);
     }
 
-    inline void remove_component(Entity entity, std::size_t component_index){
+    inline void remove_component(const Entity entity, std::size_t component_index){
         this->arrays[component_index]->entity_destroyed(entity);
     }
 
-    template<typename T>
-    [[nodiscard]] inline T& get_component(Entity entity) const {
+    template<mytype T>
+    [[nodiscard]] inline T& get_component(const Entity entity) const {
         return this->get_component_array<T>()->get_component(entity);
     }
 
-    template<typename T>
-    inline void set_component(Entity entity, const T& component){
+    template<mytype T>
+    inline void set_component(const Entity entity, T& component){
         this->get_component_array<T>()->insert_data(entity, component);
     }
 
-    template<typename T>
-    inline void add_component_to_entity(Entity entity){
-        this->get_component_array<T>()->add_entity(entity);
+    template<mytype T>
+    inline void add_component_to_entity(const Entity entity, T& value){
+        this->get_component_array<T>()->add_entity(entity, value);
     }
 
-    inline void add_component_to_entity(Entity entity, std::size_t component_index){
-        this->arrays[component_index]->add_entity(entity);
+    inline void add_component_to_entity(const Entity entity, const std::size_t component_index){
+        this->arrays[component_index]->virtual_add_entity(entity);
     }
 
     void destroy_entity(Entity entity){
@@ -98,12 +100,12 @@ class ComponentManager{
         }
     }
 
-    template<typename T>
-    [[nodiscard]] inline bool component_registered(Entity entity) const noexcept {
+    template<mytype T>
+    [[nodiscard]] inline bool component_registered(const Entity entity) const noexcept {
         return this->get_component_array<T>()->entity_registered(entity);
     }
 
-    [[nodiscard]] inline bool component_registered(Entity entity, std::string t) const noexcept {
+    [[nodiscard]] inline bool component_registered(const Entity entity, std::string t) const noexcept {
         auto it = this->name_map.find(t);
 
         assert( it != this->name_map.end() && "Type must be registered" );
@@ -114,6 +116,8 @@ class ComponentManager{
     template<typename T>
     [[nodiscard]] inline std::shared_ptr<ComponentArray<T>> get_component_array() const noexcept {
         auto it = name_map.find(typeid(T).name());
+
+        std::cout << typeid(T).name() << std::endl;
 
         assert( it != this->name_map.end() && "Component type must be registered before usage" );
 

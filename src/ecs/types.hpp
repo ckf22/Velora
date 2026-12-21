@@ -5,12 +5,19 @@
 #include <unordered_set>
 #include <random>
 #include <cassert>
+#include <concepts>
 
 #include <memory>
 #include <array>
 #include <vector>
 
 namespace ecs{
+    template<typename T>
+    concept mytype = 
+        std::is_nothrow_move_assignable_v<T> &&
+        std::is_nothrow_move_constructible_v<T> &&
+        std::is_nothrow_default_constructible_v<T> && 
+        std::is_nothrow_destructible_v<T>;
 
     struct Index2d{
         std::uint32_t x = 0;

@@ -37,7 +37,7 @@ u_int32_t Object::write_vertex_data(void * destination, bool force){
 u_int32_t Object::write_index_data(void * destination, bool force){
     u_int32_t bytes = sizeof(u_int32_t)*this->indices.size();
     if( this->updated == true || force == true ){
-        mempcpy(destination, this->indices.data(), bytes);
+        memcpy(destination, this->indices.data(), bytes);
         this->updated = false;
     }
     return bytes;

@@ -10,18 +10,18 @@ namespace ecs{
 
         ECS<32> ecs;
 
-        ecs.register_component<Position>();
-        ecs.register_component<std::string>();
-        ecs.register_component<float>();
-        ecs.register_component<long>();        
+        ecs.register_components<long, float, std::string, Position>();
+
         auto e1 = ecs.create_entity();
 
         std::bitset<32> s;
         s[0] = true;
         s[3] = true;
+
         ecs.update_components(e1, s);
 
-        ecs.add_component_to_entity<float>(e1);
+        std::cout << "debug" << std::endl;
+        ecs.add_component_to_entity<float>(e1, 0.0);
 
         Position p{-45738.43, .1234567, 456407};
         ecs.set_component<Position>(e1, p);
@@ -29,19 +29,19 @@ namespace ecs{
 
         auto e2 = ecs.create_entity();
 
-        ecs.add_component_to_entity<std::string>(e2);
-        ecs.add_component_to_entity<long>(e2);
+        ecs.add_component_to_entity<std::string>(e2, "");
+        ecs.add_component_to_entity<long>(e2, 0L);
         
 
         auto e3 = ecs.create_entity();
 
-        ecs.add_component_to_entity<Position>(e3);
+        ecs.add_component_to_entity<Position>(e3, {});
 
         ecs.remove_component_from_entity<long>(e1);
 
         auto e4 = ecs.create_entity();
 
-        ecs.add_component_to_entity<long>(e4);
+        ecs.add_component_to_entity<long>(e4, 0);
 
 
 

@@ -5,6 +5,7 @@
 #include "ecs/entity-manager.hpp"
 
 #include <memory>
+#include <type_traits>
 
 namespace ecs{
 
@@ -15,11 +16,17 @@ class ECS{
 
     ECS(){}
 
-    template<typename T>
+    template<mytype T>
     void register_component(){
         this->component_manager-> template register_component<T>();
     }
 
+    template<mytype ... Ts>
+    void register_components(){
+        ([&]{
+            this->register_component<Ts>();
+        } (), ...);
+    }
 
     [[nodiscard]] inline Entity create_entity() noexcept {
         return this->entity_manager->create_entity();
@@ -29,6 +36,15 @@ class ECS{
         Entity e = this->entity_manager->create_entity();
 
         this->update_components(e, s);
+
+        return e;
+    }
+
+    template<mytype ... Ts>
+    [[nodiscard]] inline Entity create_entity(Ts& ... values) noexcept {
+        Entity e = this->entity_manager->create_entity();
+
+        (   this->add_component_to_entity< std::decay_t<Ts> >  ( std::forward<Ts>(values) ),    ...);
 
         return e;
     }
@@ -55,8 +71,8 @@ class ECS{
         old = s;
     }
 
-    template<typename T>
-    inline void add_component_to_entity(const Entity e){
+    template<mytype T>
+    inline void add_component_to_entity(const Entity e, T value){
         auto& s = this->entity_manager->get_signature(e);
         
         auto index = this->component_manager-> template get_type_index<T>();
@@ -65,10 +81,10 @@ class ECS{
 
         s[index] = true;
 
-        this->component_manager->template add_component_to_entity<T>(e);
+        this->component_manager-> template add_component_to_entity<T>(e, value);
     }
 
-    template<typename T>
+    template<mytype T>
     inline void remove_component_from_entity(const Entity e){
         auto& s = this->entity_manager->get_signature(e);
         
@@ -82,13 +98,19 @@ class ECS{
     }
 
 
-    template<typename T>
+    template<mytype T>
     [[nodiscard]] inline T& get_component(const Entity e) noexcept {
         return this->component_manager-> template get_component<T>(e);
     }
 
-    template<typename T>
-    inline void set_component(const Entity e, const T& value){
+
+    template<mytype T>
+    inline void set_component(const Entity e, T&& value){
+        this->component_manager->template set_component<T>(e, value);
+    }
+
+    template<mytype T>
+    inline void set_component(const Entity e, T value){
         this->component_manager->template set_component<T>(e, value);
     }
 
