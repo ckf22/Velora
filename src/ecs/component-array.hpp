@@ -2,126 +2,123 @@
 
 #include "ecs/types.hpp"
 
-#include <vector>
-#include <unordered_map>
-#include <list>
-#include <cassert>
-#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <tuple>
+#include <optional>
+
+/* The 'ComponentArray' class allocates a block of the specified size (usually a RAM page) on the heap
+ * and provides indexing. The Stack Signature is kept as small as possible to ensure the L1 cache is not
+ * polluted by variables. Objects of this class are move only. Moving as in  A = std::move(B)  causes A to
+ * assume ownership of B's managed heap, B to loose access to the ressources and the original ressources
+ * of A to be freed.
+ */
 
 namespace ecs{
 
 class IComponentArray{
-  protected:
-    virtual ~IComponentArray() = default;
-  public:
-    // TEMP
-    virtual void print() = 0;
-    // To be called when Entity is destroyed
-    virtual void entity_destroyed(Entity entity) = 0;
-
-    virtual void virtual_add_entity(const Entity entity) = 0;
-
-    [[nodiscard]] virtual inline bool entity_registered(Entity entity) const noexcept = 0;
+    protected:
+    [[nodiscard]] virtual inline void * data_ptr() noexcept = 0;
 };
 
-template<mytype T>
-class ComponentArray : public IComponentArray{
+template<component_typename ... Ts>
+    requires (sizeof...(Ts) > 0)
+class ComponentArray : public IComponentArray {
+
+    using Tuple = std::tuple<Entity, Ts...>;
+    static constexpr std::size_t element_count = RAM_PAGE_SIZE / sizeof( Tuple );
+
   public:
-    ComponentArray(){
-        // temp
-        this->data.resize(100);
+    //
+    ComponentArray(const ComponentArray&) = delete;
+    ComponentArray& operator=(const ComponentArray&) = delete;
+
+    ComponentArray(ComponentArray&& other){
+        this->data = std::move( other.data() );
+        this->used_elements = other.used_elements;
+
+        other.used_elements = 0;
+    }
+    ComponentArray& operator=(ComponentArray&& other){
+        this->data = std::move( other.data() );
+        this->used_elements = other.used_elements;
+
+        other.used_elements = 0;
     }
 
-    void entity_destroyed(Entity entity){
-        auto it = this->entity_to_index.find(entity);
-        if( it != this->entity_to_index.end() ){
-            this->remove_data(entity);
+    [[nodiscard]] constexpr std::size_t max_capacity() const noexcept { return element_count; }
+    [[nodiscard]] constexpr std::size_t element_byte_size() const noexcept { return sizeof(Tuple);  }
+
+    [[nodiscard]] std::size_t get_used_elements() const noexcept { return this->used_elements; }
+
+    // Returns index of the entity
+    [[nodiscard]] std::size_t add_entity(const Entity entity, Ts&& ... elements) {
+        if( used_elements >= element_count )
+            throw std::out_of_range("Capacity already exhausted");
+    
+        this->data[ this->used_elements ] = std::move( std::make_tuple(entity, elements...) );
+
+        this->used_elements++;
+
+        return this->used_elements - 1;
+    }
+
+    // in order to maintain memory density, the last element is copied to the position of the 
+    // element to be deleted (at position <index>). Should the last element be removed, the
+    // return variable will no be initialised with an Entity
+    [[nodiscard]] std::optional<Entity> remove_index(std::size_t index){
+        if( index >= this->used_elements )
+            throw std::out_of_range("'ComponentArray::remove_index' failed");
+
+        std::optional<Entity> result;
+
+        if( index == this->used_elements - 1 ){
+
+            this->data[ index ] = std::tuple<Entity, Ts...>{};
+
+        } else {
+
+            this->data[ index ] = std::move( this->data[this->used_elements-1] );
+
+            this->data[ this->used_elements - 1 ] = std::tuple<Entity, Ts...>{};
+
+            result = this->used_elements - 1;
+
         }
+
+        this->used_elements -= 1;
+
+        return result;
     }
 
-    void remove_data(Entity entity){
-        auto it = this->entity_to_index.find(entity);
+    // no bounds checking
+    [[nodiscard]] inline Tuple& operator[](const std::size_t i) noexcept {
+        return this->data[i];
+    }
 
-        assert( it != this->entity_to_index.end() && "Entity does not exist" );
+    template<component_typename T>
+    [[nodiscard]] inline T& get(std::size_t i) noexcept {
+        return std::get<T>( this->data[i] );
+    }
 
-        std::size_t old_index = it->second;
-
-        if( old_index != this->element_count - 1 ){
-            this->data[old_index] = this->data[this->element_count-1];
-
-            auto it2 = this->index_to_entity.find(this->element_count-1);
-
-            this->index_to_entity[old_index] = it2->second;
-
-            this->entity_to_index[it2->second] = old_index;
-            
-            this->index_to_entity.erase(it2);
-        }
-        else{
-            this->index_to_entity.erase(it->second);
-        }
-
-        this->entity_to_index.erase(entity);
-
-        this->element_count--;
+    template<std::size_t I>
+    [[nodiscard]] inline std::tuple_element_t<I+1, Tuple>& get(const std::size_t i) noexcept {
+        return std::get<I+1>( this->data[i] );
     }
 
 
-    inline void virtual_add_entity(const Entity entity) override {
-        T b{};
-        this->add_entity( entity, b );
+    [[nodiscard]] inline Tuple& at(const std::size_t i){
+        if(i < this->used_elements)
+            return data[i];
+        throw std::out_of_range("");
     }
 
-
-    inline void add_entity(const Entity entity, T& value) {
-        assert( this->entity_to_index.find(entity) == this->entity_to_index.end() && "Entity is already registered " );
-
-        this->entity_to_index.insert({ entity, this->element_count});
-        this->index_to_entity.insert({ this->element_count, entity});
-
-        this->data[ this->element_count ] = std::move(value);
-
-        this->element_count++;
-    }
-
-    inline void insert_data(Entity entity, T& value) noexcept {
-        auto it = this->entity_to_index.find(entity);
-
-        assert( it != this->entity_to_index.end() && "Component for this Entity does not exist" );
-
-        std::cout << it->second << std::endl;
-        this->data[it->second] = std::move(value);
-    }
-
-    [[nodiscard]] inline bool entity_registered(Entity entity) const noexcept override {
-        return this->entity_to_index.find(entity) != this->entity_to_index.end();
-    }
-
-    [[nodiscard]] inline T& get_component(Entity entity){
-        auto it = this->entity_to_index.find(entity);
-
-        assert( it != this->entity_to_index.end() && "Component for this Entity does not exist" );
-
-        return this->data[it->second];
-    }
-    void print(){
-        std::cout << "Entity | Index" << std::endl;
-        for(auto& it : this->entity_to_index){
-            std::cout << it.first << ':' << it.second << "    " << std::endl;
-        }
-        std::cout << "Index | Entity" << std::endl;
-        for(auto& it : this->index_to_entity){
-            std::cout << it.first << ':' << it.second << std::endl;
-        }
-        std::cout << std::endl;
-    }
+    [[nodiscard]] inline void * data_ptr() noexcept override { return reinterpret_cast<void*>(data.get()); }
   private:
-    std::unordered_map<Entity, std::size_t> entity_to_index;
-    std::unordered_map<std::size_t, Entity> index_to_entity;
 
-    std::vector<T> data;
+    std::unique_ptr<Tuple[]> data{ new Tuple[element_count] };
 
-    std::size_t element_count = 0;
+    std::size_t used_elements = 0;
 };
 
 }
