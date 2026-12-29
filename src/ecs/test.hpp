@@ -78,6 +78,22 @@ namespace ecs::test{
         std::cout << "After modifying " << test.get<int>(index) << std::endl;
     }
 
+    void component_manager_test(){
+        ComponentManager<32> comp{};
+
+        struct Pos{ double x = 0.1, y = 0.2, z = 0.3; };
+
+        const IndexData i1 = comp.add_entity<int, Pos>(0, 2, {.x = 2, .y = 5.5, .z = -1000.5});
+        const IndexData i2 = comp.add_entity<long, Pos>(1, 482, Pos{.x = 2, .y = 5.5, .z = -1000.5});
+        const IndexData i3 = comp.add_entity<int, Pos>(2, -347, Pos{.x = 2, .y = 5.5, .z = -1000.5});
+
+        const std::tuple<Entity, int, Pos>& data = comp.access_data<int, Pos>(i3);
+
+        std::cout << "Saved int value of i3 " << std::get<int>(data) << std::endl;
+
+        std::cout << "pool " << i3.pool_index << ", local " << i3.local_index << std::endl;
+    }
+
     void ecs_test(){
         ECS<32> ecs{};
     }
@@ -85,6 +101,7 @@ namespace ecs::test{
     void test(){
         test_types();
         component_array_test();
+        component_manager_test();
     }
 
 }

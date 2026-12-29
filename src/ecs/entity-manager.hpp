@@ -2,6 +2,9 @@
 
 #include "ecs/types.hpp"
 
+#include <queue>
+#include <vector>
+
 
 namespace ecs{
 
@@ -10,9 +13,31 @@ class EntityManager{
     public:
     using Signature = std::bitset<MaxComponents>;
 
-    Entity add_entity(){}
+    EntityManager(std::size_t max_entities){
+        this->entity_to_index.reserve(max_entities);
+
+        for(std::size_t i = 0; i < max_entities; ++i)
+            this->free_ids.push(i);
+    }
 
     private:
+
+    [[nodiscard]] inline Entity get_next_id() {
+        const Entity id = this->free_ids.front();
+
+        this->free_ids.pop();
+
+        return id;
+    }
+
+    inline void free_id(const Entity id) {
+        this->free_ids.push(id);
+    }
+
+    std::queue<Entity> free_ids;
+
+    // To be indexed as with the entity id
+    std::vector<IndexData> entity_to_index;
 };
 
 }

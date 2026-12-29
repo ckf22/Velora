@@ -19,6 +19,8 @@ namespace ecs{
 class IComponentArray{
     protected:
     [[nodiscard]] virtual inline void * data_ptr() noexcept = 0;
+
+    [[nodiscard]] virtual inline void * get_ptr_to_index(std::size_t index) = 0;
 };
 
 template<component_typename ... Ts>
@@ -27,9 +29,9 @@ class ComponentArray : public IComponentArray {
 
     using Tuple = std::tuple<Entity, Ts...>;
     static constexpr std::size_t element_count = RAM_PAGE_SIZE / sizeof( Tuple );
-
   public:
     //
+    ComponentArray(){}
     ComponentArray(const ComponentArray&) = delete;
     ComponentArray& operator=(const ComponentArray&) = delete;
 
@@ -51,12 +53,17 @@ class ComponentArray : public IComponentArray {
 
     [[nodiscard]] std::size_t get_used_elements() const noexcept { return this->used_elements; }
 
+    template<std::size_t MaxComponents>
+    [[nodiscard]] std::bitset<MaxComponents> get_archtype() const noexcept { return TypeIds::archtype<MaxComponents, Ts...>(); }
+
+
+
     // Returns index of the entity
     [[nodiscard]] std::size_t add_entity(const Entity entity, Ts&& ... elements) {
         if( used_elements >= element_count )
             throw std::out_of_range("Capacity already exhausted");
-    
-        this->data[ this->used_elements ] = std::move( std::make_tuple(entity, elements...) );
+
+        this->data[ this->used_elements ] = std::move( std::make_tuple(entity, std::forward<Ts>(elements)...) );
 
         this->used_elements++;
 
@@ -111,6 +118,12 @@ class ComponentArray : public IComponentArray {
         if(i < this->used_elements)
             return data[i];
         throw std::out_of_range("");
+    }
+
+
+
+    [[nodiscard]] virtual inline void * get_ptr_to_index(std::size_t index) override {
+        return reinterpret_cast<void*>( & this->data[index]  );
     }
 
     [[nodiscard]] inline void * data_ptr() noexcept override { return reinterpret_cast<void*>(data.get()); }

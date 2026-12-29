@@ -37,10 +37,10 @@ class ECS{
 
 
     template<component_typename ... Ts>
-    void setComponents(const Entity entity, Ts ... values){}
+    void set_components(const Entity entity, Ts ... values){}
 
     template<component_typename ... Ts>
-    void setComponents(const Entity entity, Ts&& ... values){}
+    void set_components(const Entity entity, Ts&& ... values){}
 
 
     template<component_typename T>
@@ -65,7 +65,7 @@ class ECS{
 
     ComponentManager<MaxComponents> components{};
     
-    EntityManager<MaxComponents> entities{};
+    EntityManager<MaxComponents> entities{100};
 };
 
 }
