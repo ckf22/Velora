@@ -31,6 +31,7 @@ namespace ecs{
         std::is_nothrow_move_constructible_v<T> &&
         std::is_nothrow_move_assignable_v<T> &&
         std::is_nothrow_destructible_v<T> &&
+        std::is_nothrow_swappable_v<T> &&
         (!std::is_const_v<T>) &&
         (!std::is_volatile_v<T>);
 
@@ -49,7 +50,7 @@ namespace ecs{
         public:
 
         template<std::size_t MaxComponents, component_typename ... Ts>
-        [[nodiscard]] static std::bitset<MaxComponents> archtype(){
+        [[nodiscard]] static std::bitset<MaxComponents> archetype(){
             std::bitset<MaxComponents> result{};
 
             ( ( result.set(get<Ts>()) ), ... );

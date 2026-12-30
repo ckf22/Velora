@@ -33,6 +33,7 @@ class ECS{
     template<component_typename ... Ts>
     [[nodiscard]] Entity add_entity(Ts&& ... values){}
 
+    // Slower than typed function
     [[nodiscard]] Entity add_entity(Signature signature);
 
 

@@ -36,7 +36,7 @@ class EntityManager{
 
     std::queue<Entity> free_ids;
 
-    // To be indexed as with the entity id
+    // To be indexed with the entity id as in entity_to_index[ <Entity> ]
     std::vector<IndexData> entity_to_index;
 };
 

@@ -5,7 +5,7 @@
 #include <unordered_map>
 
 #include "ecs/types.hpp"
-#include "ecs/component-array.hpp"
+#include "ecs/archetype-manager.hpp"
 
 namespace ecs{
 
@@ -14,7 +14,7 @@ class ComponentManager{
 
     using Signature = std::bitset<MaxComponents>;
     inline static constexpr const std::size_t npos = static_cast<std::size_t>(-1);
-
+/*
     public:
 
     ComponentManager(){
@@ -83,6 +83,7 @@ class ComponentManager{
     std::unordered_map<Signature, std::size_t> signature_to_index;
 
     std::vector<std::shared_ptr<IComponentArray>> arrays;
+*/
 };
 
 }
