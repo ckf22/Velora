@@ -1,5 +1,7 @@
 #pragma once
 
+#define ECS_DEBUG
+
 #include <cstdint>
 #include <concepts>
 #include <atomic>
@@ -23,6 +25,12 @@ namespace ecs{
 
     constexpr inline std::size_t RAM_PAGE_SIZE = 4096;
 
+    #ifdef ECS_DEBUG
+    constexpr inline bool DEBUG = true;
+    #else
+    constexpr inline bool DEBUG = false;
+    #endif
+
 
     // Used for the component (data) types
     template<typename T>
@@ -41,6 +49,12 @@ namespace ecs{
     struct IndexData{
         std::size_t pool_index;
         std::size_t local_index;
+
+        #ifdef ECS_DEBUG
+        friend std::ostream& operator<<(std::ostream& out, const IndexData& index){
+            return out << '(' << index.pool_index << '/' << index.local_index << ')';
+        }
+        #endif
     };
 
     // the template exists so multiple id-instances can be created

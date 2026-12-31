@@ -27,16 +27,17 @@
 
 namespace ecs{
 
+template<std::size_t MaxComponents>
 class IArchetypeManager{
     public:
 
     // Returns a casted pointer to the underlying RAM page
     template<component_typename T>
-    [[nodiscard]] inline T * get_type_array(){
-        return reinterpret_cast<T*>( this->get_type_array( TypeIds::get<T>() ) );
+    [[nodiscard]] inline T* get_type_array(const std::size_t page_index){
+        return reinterpret_cast<T*>( this->get_type_array( TypeIds::get<T>() )[page_index] );
     }
 
-    [[nodiscard]] inline void * get_type_array(const ComponentID component){
+    [[nodiscard]] inline const std::vector<void*>& get_type_array(const ComponentID component){
         const auto it = this->component_id_to_index.find( component );
 
         if( it == this->component_id_to_index.end() )
@@ -62,6 +63,11 @@ class IArchetypeManager{
         return (*this->index_to_entity)[ index ];
     }
 
+    [[nodiscard]] virtual std::optional<Entity> remove_at_index(const std::size_t index) = 0;
+
+    [[nodiscard]] virtual inline std::size_t typeless_add_entity(const Entity e) = 0;
+
+
     protected:
 
     template<component_typename T>
@@ -83,11 +89,11 @@ class IArchetypeManager{
     std::size_t entity_count = 0;
 };
 
-template<component_typename ... Ts>
-class ArchetypeManager : public IArchetypeManager {
+template<std::size_t MaxComponents, component_typename ... Ts>
+class ArchetypeManager : public IArchetypeManager<MaxComponents> {
     public:
 
-    ArchetypeManager() : IArchetypeManager() {
+    ArchetypeManager() : IArchetypeManager<MaxComponents>() {
         this->component_id_to_index.clear();
 
         this->buffers.reserve(sizeof...(Ts));
@@ -97,8 +103,6 @@ class ArchetypeManager : public IArchetypeManager {
         ([&]{
             std::shared_ptr< ComponentBuffer<Ts> > array{ std::make_shared<ComponentBuffer<Ts>>() };
 
-            this->max_capacity = std::min(array->get_max_capacity(), this->max_capacity);
-
             this->component_id_to_index.insert({TypeIds::get<Ts>(), i});
 
             this->buffers.emplace_back( std::move(std::static_pointer_cast<IComponentBuffer>(std::move(array))) );
@@ -106,27 +110,47 @@ class ArchetypeManager : public IArchetypeManager {
             i += 1;
         } (), ...);
     }
+
+
+    [[nodiscard]] inline std::size_t typeless_add_entity(const Entity e) override {
+        const std::size_t index = this->entity_count;
+
+        ([&]{
+            std::shared_ptr< ComponentBuffer<Ts> > buffer{ std::move(this->template get_buffer<Ts>()) };
+
+            std::ignore = buffer->new_element(index);
+        } (), ...);
+
+        this->index_to_entity->new_element(index) = e;
+
+        this->entity_count++;
+
+        return index;
+    }
     
 
     // Returns the local index of the new entity
     [[nodiscard]] std::size_t add_entity(const Entity e, Ts&& ... values){
-        std::size_t index = this->entity_count;
+        //if( this->entity_count >= this->max_capacity )
+        //    throw std::out_of_range("ArchetypeManager::add_entity(): Capacity exhausted");
+
+        const std::size_t index = this->entity_count;
 
         ([&]{
-            std::shared_ptr< ComponentBuffer<Ts> > buffer{ std::move(this->get_buffer<Ts>()) };
+            std::shared_ptr< ComponentBuffer<Ts> > buffer{ std::move(this->template get_buffer<Ts>()) };
 
-            (*buffer)[index] = values;
+            buffer->new_element(index) = values;
         } (), ...);
 
-        (*this->index_to_entity)[index] = e;
+        this->index_to_entity->new_element(index) = e;
 
-        entity_count += 1;
+        this->entity_count += 1;
 
         return index;
     }
 
     // Destroys the entity at that index, (copies the last element into the slot and returns the Entity moved to this location)
-    [[nodiscard]] std::optional<Entity> remove_at_index(const std::size_t index){
+    [[nodiscard]] std::optional<Entity> remove_at_index(const std::size_t index) override {
 
         std::optional<Entity> result;
 
@@ -140,16 +164,16 @@ class ArchetypeManager : public IArchetypeManager {
             // copying all components from last index to the index to be removed,
             // in order to maintain memory density
             ([&]{
-                std::shared_ptr< ComponentBuffer<Ts> > buffer{  std::move( this->get_buffer<Ts>() )  };
+                std::shared_ptr< ComponentBuffer<Ts> > buffer{  std::move( this->template get_buffer<Ts>() )  };
 
                 // Swapping is faster because the last element will need to be overwritten anyway
-                std::swap( (*buffer)[index], (*buffer)[last] );
+                (*buffer)[index] = std::move( (*buffer)[last] );
             } (), ...);
         }
 
         // Default initialising every member of last index
         ([&]{
-            (*this->get_buffer<Ts>())[ last ] = std::move(Ts{});
+            (*this->template get_buffer<Ts>())[ last ] = std::move(Ts{});
         } (), ...);
         (*this->index_to_entity)[ last ] = 0;
 
@@ -160,128 +184,6 @@ class ArchetypeManager : public IArchetypeManager {
 
     private:
 
-    // TEMP 
-    std::size_t max_capacity;
 };
-
-
-
-/*class IComponentArray{
-    protected:
-    [[nodiscard]] virtual inline void * data_ptr() noexcept = 0;
-
-    [[nodiscard]] virtual inline void * get_ptr_to_index(std::size_t index) = 0;
-};
-
-template<component_typename ... Ts>
-    requires (sizeof...(Ts) > 0)
-class ComponentArray : public IComponentArray {
-
-    using Tuple = std::tuple<Entity, Ts...>;
-    static constexpr std::size_t element_count = RAM_PAGE_SIZE / sizeof( Tuple );
-  public:
-    //
-    ComponentArray(){}
-    ComponentArray(const ComponentArray&) = delete;
-    ComponentArray& operator=(const ComponentArray&) = delete;
-
-    ComponentArray(ComponentArray&& other){
-        this->data = std::move( other.data() );
-        this->used_elements = other.used_elements;
-
-        other.used_elements = 0;
-    }
-    ComponentArray& operator=(ComponentArray&& other){
-        this->data = std::move( other.data() );
-        this->used_elements = other.used_elements;
-
-        other.used_elements = 0;
-    }
-
-    [[nodiscard]] constexpr std::size_t max_capacity() const noexcept { return element_count; }
-    [[nodiscard]] constexpr std::size_t element_byte_size() const noexcept { return sizeof(Tuple);  }
-
-    [[nodiscard]] std::size_t get_used_elements() const noexcept { return this->used_elements; }
-
-    template<std::size_t MaxComponents>
-    [[nodiscard]] std::bitset<MaxComponents> get_archtype() const noexcept { return TypeIds::archtype<MaxComponents, Ts...>(); }
-
-
-
-    // Returns index of the entity
-    [[nodiscard]] std::size_t add_entity(const Entity entity, Ts&& ... elements) {
-        if( used_elements >= element_count )
-            throw std::out_of_range("Capacity already exhausted");
-
-        this->data[ this->used_elements ] = std::move( std::make_tuple(entity, std::forward<Ts>(elements)...) );
-
-        this->used_elements++;
-
-        return this->used_elements - 1;
-    }
-
-    // in order to maintain memory density, the last element is copied to the position of the 
-    // element to be deleted (at position <index>). Should the last element be removed, the
-    // return variable will no be initialised with an Entity
-    [[nodiscard]] std::optional<Entity> remove_index(std::size_t index){
-        if( index >= this->used_elements )
-            throw std::out_of_range("'ComponentArray::remove_index' failed");
-
-        std::optional<Entity> result;
-
-        if( index == this->used_elements - 1 ){
-
-            this->data[ index ] = std::tuple<Entity, Ts...>{};
-
-        } else {
-
-            this->data[ index ] = std::move( this->data[this->used_elements-1] );
-
-            this->data[ this->used_elements - 1 ] = std::tuple<Entity, Ts...>{};
-
-            result = this->used_elements - 1;
-
-        }
-
-        this->used_elements -= 1;
-
-        return result;
-    }
-
-    // no bounds checking
-    [[nodiscard]] inline Tuple& operator[](const std::size_t i) noexcept {
-        return this->data[i];
-    }
-
-    template<component_typename T>
-    [[nodiscard]] inline T& get(std::size_t i) noexcept {
-        return std::get<T>( this->data[i] );
-    }
-
-    template<std::size_t I>
-    [[nodiscard]] inline std::tuple_element_t<I+1, Tuple>& get(const std::size_t i) noexcept {
-        return std::get<I+1>( this->data[i] );
-    }
-
-
-    [[nodiscard]] inline Tuple& at(const std::size_t i){
-        if(i < this->used_elements)
-            return data[i];
-        throw std::out_of_range("");
-    }
-
-
-
-    [[nodiscard]] virtual inline void * get_ptr_to_index(std::size_t index) override {
-        return reinterpret_cast<void*>( & this->data[index]  );
-    }
-
-    [[nodiscard]] inline void * data_ptr() noexcept override { return reinterpret_cast<void*>(data.get()); }
-  private:
-
-    std::unique_ptr<Tuple[]> data{ new Tuple[element_count] };
-
-    std::size_t used_elements = 0;
-};*/
 
 }

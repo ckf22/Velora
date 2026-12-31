@@ -29,12 +29,20 @@ class ECS{
     template<component_typename ... Ts>
     [[nodiscard]] Entity add_entity(Ts ... values){}
 
-
     template<component_typename ... Ts>
     [[nodiscard]] Entity add_entity(Ts&& ... values){}
 
     // Slower than typed function
     [[nodiscard]] Entity add_entity(Signature signature);
+
+
+    template<component_typename ... Ts>
+    void change_components(const Entity entity, Ts ... values){}
+
+    template<component_typename ... Ts>
+    void change_components(const Entity entity, Ts&& ... values){}
+
+    void update_signature(const Entity entity, const Signature signature){}
 
 
     template<component_typename ... Ts>
@@ -46,6 +54,9 @@ class ECS{
 
     template<component_typename T>
     [[nodiscard]] T& get_component(const Entity entity){}
+
+
+    void destroy_entity(const Entity entity){}
 
 
 

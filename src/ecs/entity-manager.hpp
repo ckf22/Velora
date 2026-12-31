@@ -16,8 +16,39 @@ class EntityManager{
     EntityManager(std::size_t max_entities){
         this->entity_to_index.reserve(max_entities);
 
-        for(std::size_t i = 0; i < max_entities; ++i)
+        for(std::size_t i = 1; i < max_entities; ++i)
             this->free_ids.push(i);
+    }
+
+    [[nodiscard]] Entity create_entity() {
+        const Entity e = this->get_next_id();
+
+        if( e > this->entity_to_index.size() )
+            throw std::out_of_range("EntityManager::create_entity malformed id");
+        
+        ( e == this->entity_to_index.size() ) ?
+            this->entity_to_index.emplace_back( IndexData{} )
+          : this->entity_to_index[e] = IndexData{};
+
+        return e;
+    }
+
+    void set_index(const Entity entity, const IndexData index){
+        if( entity >= this->entity_to_index.size() )
+            throw std::out_of_range("EntityManager::set_index entity is not registered");
+
+        this->entity_to_index[entity] = index;
+    }
+
+    [[nodiscard]] const IndexData& get_index(const Entity entity) const {
+        if( entity >= this->entity_to_index.size() )
+            throw std::out_of_range("EntityManager::set_index entity is not registered");
+
+        return this->entity_to_index[entity];
+    }
+
+    [[nodiscard]] IndexData& operator[](const Entity entity) noexcept {
+        return this->entity_to_index[entity];
     }
 
     private:

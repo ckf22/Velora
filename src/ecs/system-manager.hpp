@@ -4,11 +4,13 @@
 
 namespace ecs{
 
-class ISystem{
-    
-};
 
 class SystemManager{
+
+    public:
+     
+
+    private:
 
 };
 
